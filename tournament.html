@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ur" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ٹورنامنٹ لیڈر بورڈ</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 16px; }
+    a.back { color: #38bdf8; text-decoration: none; display: inline-block; margin-bottom: 12px; }
+    .meta { color: #94a3b8; margin-bottom: 16px; }
+    table { width: 100%; border-collapse: collapse; background: #1e293b; border-radius: 12px; overflow: hidden; }
+    th, td { padding: 10px 12px; border-bottom: 1px solid #334155; text-align: right; }
+    th { background: #0b1220; color: #e2e8f0; }
+    .rank { font-weight: 700; color: #4ade80; }
+  </style>
+</head>
+<body>
+  <a class="back" href="./index.html">← تمام ٹورنامنٹس</a>
+  <h2 id="title">لوڈ ہو رہا ہے...</h2>
+  <div class="meta" id="meta"></div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>پوزیشن</th>
+        <th>کھلاڑی / کلب</th>
+        <th>کل وقت</th>
+        <th>بیٹھنے کے اوقات</th>
+      </tr>
+    </thead>
+    <tbody id="rows">
+      <tr><td colspan="4">نتائج لوڈ ہو رہے ہیں...</td></tr>
+    </tbody>
+  </table>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getFirestore, doc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import { rankParticipants, formatMinutes } from "./scoreHelper.js";
+
+    const firebaseConfig = {
+      apiKey: "YOUR_API_KEY",
+      authDomain: "YOUR_PROJECT.firebaseapp.com",
+      projectId: "YOUR_PROJECT_ID",
+      storageBucket: "YOUR_PROJECT.appspot.com",
+      messagingSenderId: "YOUR_SENDER_ID",
+      appId: "YOUR_APP_ID"
+    };
+
+    const params = new URLSearchParams(location.search);
+    const tournamentId = params.get("id");
+
+    const titleEl = document.getElementById("title");
+    const metaEl = document.getElementById("meta");
+    const rowsEl = document.getElementById("rows");
+
+    if (!tournamentId) {
+      titleEl.textContent = "ٹورنامنٹ آئی ڈی موجود نہیں ہے";
+      rowsEl.innerHTML = '<tr><td colspan="4">درست لنک سے دوبارہ کھولیں۔</td></tr>';
+    } else {
+      const app = initializeApp(firebaseConfig);
+      const db = getFirestore(app);
+
+      onSnapshot(doc(db, "tournaments", tournamentId), snap => {
+        if (!snap.exists()) {
+          titleEl.textContent = "ٹورنامنٹ نہیں ملا";
+          return;
+        }
+        const t = snap.data();
+        titleEl.textContent = t.name || "ٹورنامنٹ";
+        metaEl.textContent = `کلب: ${t.clubName || "-"} | سٹیٹس: ${t.status || "-"} | اڑان: ${t.startTime || "-"}`;
+      });
+
+      onSnapshot(collection(db, "tournaments", tournamentId, "participants"), snap => {
+        const raw = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        const ranked = rankParticipants(raw);
+
+        if (!ranked.length) {
+          rowsEl.innerHTML = '<tr><td colspan="4">ابھی کوئی ریکارڈ درج نہیں ہوا۔</td></tr>';
+          return;
+        }
+
+        rowsEl.innerHTML = ranked.map((p, idx) => `
+          <tr>
+            <td class="rank">#${idx + 1}</td>
+            <td>${p.name || "-"}${p.clubName ? ` (${p.clubName})` : ""}</td>
+            <td>${formatMinutes(p.totalMinutes)}</td>
+            <td>${(p.landingTimes || []).join(", ") || "-"}</td>
+          </tr>
+        `).join("");
+      }, () => {
+        rowsEl.innerHTML = '<tr><td colspan="4">نتائج لوڈ کرنے میں مسئلہ آیا۔</td></tr>';
+      });
+    }
+  </script>
+</body>
+</html>

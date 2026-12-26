@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ur" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>پاکستان کبوتر ٹورنامنٹس</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 16px; }
+    .bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+    button { padding: 8px 14px; border: 0; border-radius: 8px; background: #1e293b; color: #fff; cursor: pointer; }
+    button.active { background: #16a34a; }
+    .card { background: #1e293b; border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+    .meta { color: #94a3b8; font-size: 14px; margin: 6px 0; }
+    a { display: inline-block; margin-top: 8px; color: #4ade80; text-decoration: none; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <h2>کلب ٹورنامنٹس</h2>
+  <div class="bar">
+    <button class="active" data-status="all">سب</button>
+    <button data-status="live">Live</button>
+    <button data-status="upcoming">Upcoming</button>
+    <button data-status="completed">Completed</button>
+  </div>
+  <div id="list">لوڈ ہو رہا ہے...</div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getFirestore, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "YOUR_API_KEY",
+      authDomain: "YOUR_PROJECT.firebaseapp.com",
+      projectId: "YOUR_PROJECT_ID",
+      storageBucket: "YOUR_PROJECT.appspot.com",
+      messagingSenderId: "YOUR_SENDER_ID",
+      appId: "YOUR_APP_ID"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    let allItems = [];
+    let currentFilter = "all";
+
+    function render() {
+      const box = document.getElementById("list");
+      const items = currentFilter === "all"
+        ? allItems
+        : allItems.filter(t => (t.status || "").toLowerCase() === currentFilter);
+
+      if (!items.length) {
+        box.innerHTML = "<p>کوئی ٹورنامنٹ نہیں ملا۔</p>";
+        return;
+      }
+
+      box.innerHTML = items.map(t => `
+        <div class="card">
+          <strong>${t.name || "بغیر نام ٹورنامنٹ"}</strong>
+          <div class="meta">کلب: ${t.clubName || "-"} | سٹیٹس: ${t.status || "-"}</div>
+          <a href="./tournament.html?id=${encodeURIComponent(t.id)}">لیڈر بورڈ دیکھیں ←</a>
+        </div>
+      `).join("");
+    }
+
+    document.querySelectorAll(".bar button").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".bar button").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentFilter = btn.dataset.status;
+        render();
+      });
+    });
+
+    onSnapshot(collection(db, "tournaments"), snap => {
+      allItems = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      render();
+    }, () => {
+      document.getElementById("list").innerHTML = "<p>ڈیٹا لوڈ کرنے میں مسئلہ آیا۔</p>";
+    });
+  </script>
+</body>
+</html>
+
